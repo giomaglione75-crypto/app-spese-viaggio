@@ -118,3 +118,11 @@ summary { cursor: pointer; min-height: 34px; align-content: center; font-weight:
 .archive-group ul { padding: 0 0 4px 12px; list-style: none; }
 .settings { margin-top: 8px; }
 .settings .button-row { margin-top: 9px; }
+
+
+#camera-video { display: block; width: 100%; max-height: 56vh; margin-bottom: 10px; background: #020617; border-radius: 8px; }
+#camera-video[hidden] { display: none; }
+#camera-status.error, #camera-feedback.error { color: #fca5a5; }
+
+#update-notice p { margin-bottom: 8px; }
+#update-status.error { color: #fca5a5; }

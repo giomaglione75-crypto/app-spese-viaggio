@@ -1,5 +1,6 @@
 "use strict";
 
+const appVersion = "v11-rc2";
 const pdf = window.FoglioPDF;
 const serviceFields = window.CampiServizio;
 const tours = window.GestioneTour;
@@ -65,6 +66,12 @@ let savedDraft;
 let locked = false;
 let pending = Promise.resolve();
 let installPrompt;
+let cameraSession;
+let updateRegistration;
+let updateCheck;
+let dismissedUpdate;
+let updateRequested = false;
+let storageReady = false;
 let unsaved = false;
 const receiptUrls = [];
 const savedFileBytes = new WeakMap();
@@ -330,6 +337,21 @@ function draftFromStorage(state) {
   };
 }
 
+async function detachDraftReceipts(state) {
+  // A Blob returned by IndexedDB can refer to a browser-owned file. Keep a separate
+  // copy for the open day so rewriting that record cannot invalidate its image URLs or bytes.
+  const copies = new Map();
+  function copy(file) {
+    if (!file) return null;
+    if (!copies.has(file)) {
+      copies.set(file, fileBytes(file).then(bytes => new Blob([bytes], { type: file.type })));
+    }
+    return copies.get(file);
+  }
+  return { ...state, receipts: await Promise.all(state.receipts.map(copy)),
+    ...(state.receiptOriginals ? { receiptOriginals: await Promise.all(state.receiptOriginals.map(copy)) } : {}) };
+}
+
 async function archiveToStorage(record) {
   const [blob, state] = await Promise.all([fileBytes(record.blob), draftToStorage(record.state)]);
   return { ...record, blob, state };
@@ -359,24 +381,26 @@ function read(store, key) {
   });
 }
 
-async function persist(next, expected, records = [], removeId, replaceRecords = false) {
+async function persist(next, expected, records = [], removeId, replaceRecords = false, durability) {
   try {
-    await persistSnapshot(next, expected, records, removeId, replaceRecords);
+    await persistSnapshot(next, expected, records, removeId, replaceRecords, durability);
   } catch (error) {
     if (receiptStorageUsesBytes || !/Blobs?[/ ]|Blob\/File|File data/i.test(error.message)) throw error;
     // Retry the same atomic write when the browser's IndexedDB implementation rejects file objects.
     receiptStorageUsesBytes = true;
-    await persistSnapshot(next, expected, records, removeId, replaceRecords);
+    await persistSnapshot(next, expected, records, removeId, replaceRecords, durability);
   }
 }
 
-async function persistSnapshot(next, expected, records, removeId, replaceRecords) {
+async function persistSnapshot(next, expected, records, removeId, replaceRecords, durability) {
   const [storedDraft, storedRecords] = await Promise.all([
     draftToStorage(next), Promise.all(records.map(archiveToStorage))
   ]);
   return new Promise((resolve, reject) => {
     const stores = records.length || removeId ? ["draft", "archive"] : ["draft"];
-    const transaction = db.transaction(stores, "readwrite");
+    const transaction = durability
+      ? db.transaction(stores, "readwrite", { durability })
+      : db.transaction(stores, "readwrite");
     const store = transaction.objectStore("draft");
     const request = store.get("current");
     let conflict, writeFailure;
@@ -645,6 +669,154 @@ async function compressImage(file) {
   }
 }
 
+function cameraStatus(message, error = false) {
+  const status = byId("camera-status");
+  status.textContent = message;
+  status.classList.toggle("error", error);
+}
+
+function cameraFeedback(message, error = false) {
+  const status = byId("camera-feedback");
+  status.textContent = message;
+  status.classList.toggle("error", error);
+}
+
+function stopReceiptCamera() {
+  const video = byId("camera-video");
+  video.srcObject?.getTracks().forEach(track => track.stop());
+  video.srcObject = null;
+  video.hidden = true;
+}
+
+async function openReceiptCamera() {
+  if (locked) return;
+  const { id, tourId, fields: { day } } = draft;
+  if (!tourId || !isValidDate(day)) {
+    cameraFeedback("Avvia il tour e indica la data della giornata prima di scattare.", true);
+    return;
+  }
+  const session = { id, tourId, day, saving: false, needsReload: false };
+  cameraSession = session;
+  setLocked(true);
+  cameraFeedback("");
+  byId("camera-shot").disabled = true;
+  byId("camera-native").hidden = true;
+  byId("camera-native").disabled = false;
+  byId("camera-close").disabled = false;
+  byId("camera-dialog").showModal();
+  cameraStatus("Apertura della fotocamera…");
+  const video = byId("camera-video");
+  try {
+    if (!navigator.mediaDevices?.getUserMedia) throw new Error("Accesso diretto alla fotocamera non disponibile.");
+    const stream = await navigator.mediaDevices.getUserMedia({
+      audio: false, video: { facingMode: { ideal: "environment" }, width: { ideal: 2560 }, height: { ideal: 1920 } }
+    });
+    if (cameraSession !== session) {
+      stream.getTracks().forEach(track => track.stop());
+      return;
+    }
+    video.srcObject = stream;
+    video.hidden = false;
+    await video.play();
+    if (cameraSession !== session) return;
+    const track = stream.getVideoTracks()[0];
+    track.addEventListener("ended", () => {
+      if (cameraSession !== session || session.saving || session.needsReload) return;
+      byId("camera-shot").disabled = true;
+      byId("camera-native").hidden = false;
+      cameraStatus("La fotocamera si è interrotta. Riaprila o usa quella del telefono.", true);
+    });
+    byId("camera-shot").disabled = false;
+    cameraStatus("");
+  } catch (error) {
+    if (cameraSession !== session) return;
+    stopReceiptCamera();
+    byId("camera-native").hidden = false;
+    cameraStatus(error.name === "NotAllowedError"
+      ? "Accesso alla fotocamera negato. Consenti l’accesso nelle impostazioni o usa la fotocamera del telefono."
+      : "Fotocamera integrata non disponibile. Puoi aprire quella del telefono.", true);
+  }
+}
+
+function captureCameraFrame() {
+  const video = byId("camera-video");
+  if (video.readyState < 2 || !video.videoWidth || !video.videoHeight) {
+    throw new Error("L’immagine della fotocamera non è ancora pronta. Riprova.");
+  }
+  const canvas = element("canvas");
+  canvas.width = video.videoWidth;
+  canvas.height = video.videoHeight;
+  const context = canvas.getContext("2d", { alpha: false });
+  if (!context) throw new Error("Non è stato possibile acquisire l’immagine.");
+  context.drawImage(video, 0, 0);
+  return new Promise((resolve, reject) => canvas.toBlob(blob => {
+    if (blob?.size && blob.type === "image/jpeg") resolve({ original: blob, receipt: blob });
+    else reject(new Error("Non è stato possibile ottenere il file JPEG dello scatto."));
+  }, "image/jpeg", 0.94));
+}
+
+async function captureNativeFile(file) {
+  if (!file?.size) throw new Error("La fotocamera non ha restituito una fotografia. Riprova.");
+  const bytes = await file.arrayBuffer();
+  if (bytes.byteLength !== file.size) throw new Error("Il file dello scatto è incompleto. Riprova.");
+  const original = new Blob([bytes], { type: file.type || "application/octet-stream" });
+  return { original, receipt: await compressImage(original) };
+}
+
+async function matchingPhoto(saved, image) {
+  if (!saved || saved.type !== image.type || saved.size !== image.size) return false;
+  const [actual, expected] = await Promise.all([saved.arrayBuffer(), fileBytes(image)]);
+  const bytes = new Uint8Array(expected);
+  return new Uint8Array(actual).every((value, index) => value === bytes[index]);
+}
+
+async function saveCameraReceipt(acquire) {
+  const session = cameraSession;
+  if (!session || session.saving || session.needsReload) return;
+  session.saving = true;
+  byId("camera-shot").disabled = true;
+  byId("camera-native").disabled = true;
+  byId("camera-close").disabled = true;
+  cameraStatus("Salvataggio della fotografia…");
+  let committed = false;
+  try {
+    // Acquire the frame or read the temporary native camera file before any unrelated await.
+    const { original, receipt } = await acquire();
+    await pending;
+    if (draft.id !== session.id || draft.tourId !== session.tourId || draft.fields.day !== session.day) {
+      throw new Error("La giornata è cambiata. Riapri la fotocamera dalla giornata corretta.");
+    }
+    const index = draft.receipts.length;
+    const next = { ...draft, receipts: [...draft.receipts, receipt],
+      receiptOriginals: [...(draft.receiptOriginals || draft.receipts.map(() => null)), original],
+      dayStarted: true, revision: draft.revision + 1 };
+    await persist(next, savedDraft, [], undefined, false, "strict");
+    committed = true;
+    const saved = await read("draft", "current");
+    if (!saved || saved.id !== next.id || saved.revision !== next.revision || saved.tourId !== session.tourId ||
+        saved.fields.day !== session.day || !await matchingPhoto(saved.receipts[index], receipt) ||
+        !await matchingPhoto(saved.receiptOriginals?.[index], original)) {
+      throw new Error("La verifica dello scatto in archivio non è riuscita.");
+    }
+    adopt(next);
+    cameraFeedback("Foto salvata nella giornata del " + pdf.date(session.day) + ".");
+    byId("camera-dialog").close();
+    void checkStorage();
+  } catch (error) {
+    session.needsReload = committed;
+    const message = committed
+      ? "Lo scatto potrebbe essere già salvato. Riapri l’app per controllare prima di scattare di nuovo."
+      : "Foto non salvata. " + error.message;
+    cameraStatus(message, true);
+    cameraFeedback(message, true);
+  } finally {
+    session.saving = false;
+    byId("camera-shot").disabled = session.needsReload || !byId("camera-video").srcObject?.active;
+    byId("camera-native").disabled = session.needsReload;
+    byId("camera-close").disabled = false;
+  }
+}
+
 function confirmAction(title, message, confirmLabel = "Conferma", cancelLabel = "Annulla") {
   const dialog = byId("confirm");
   byId("confirm-title").textContent = title;
@@ -791,7 +963,7 @@ async function resumeDraft(record) {
     if (archived.some(entry => entry.kind === "tour" && entry.tourId === record.state.tourId)) {
       throw new Error("Questa bozza appartiene a un tour già concluso. I dati restano nell’archivio.");
     }
-    const next = { ...record.state, id: crypto.randomUUID(), revision: 0 };
+    const next = { ...await detachDraftReceipts(record.state), id: crypto.randomUUID(), revision: 0 };
     await persist(next, savedDraft, recoveryRecord(draft), record.id);
     adopt(next);
     await renderArchive();
@@ -1661,6 +1833,151 @@ async function installApp() {
   showDetails("Installa app", element("p", message));
 }
 
+function updateStatus(message, error = false) {
+  const status = byId("update-status");
+  status.textContent = message;
+  status.classList.toggle("error", error);
+}
+
+function showWaitingUpdate(worker) {
+  const notice = byId("update-notice");
+  if (!notice.hidden || !worker || worker === dismissedUpdate || !navigator.serviceWorker.controller) return;
+  notice.hidden = false;
+  byId("update-notice-text").textContent = "È disponibile un aggiornamento.";
+}
+
+function watchAppUpdate(worker) {
+  if (!worker) return;
+  function reportState() {
+    if (worker.state === "installed") showWaitingUpdate(worker);
+    if (worker.state === "redundant" && !updateRegistration.waiting && navigator.serviceWorker.controller) {
+      updateStatus("Aggiornamento non scaricato. La versione in uso resta disponibile.", true);
+    }
+  }
+  worker.addEventListener("statechange", reportState);
+  reportState();
+}
+
+async function checkAppUpdate(manual = false) {
+  const button = byId("update-check");
+  if (!updateRegistration) {
+    if (manual) updateStatus("Verifica aggiornamenti non disponibile. Riapri l’app quando sei online.", true);
+    return;
+  }
+  if (manual) {
+    dismissedUpdate = undefined;
+    button.disabled = true;
+    updateStatus("Verifica degli aggiornamenti…");
+  }
+  try {
+    if (!updateRegistration.waiting) {
+      if (!navigator.onLine) throw new Error("Sei offline. Riprova quando torna Internet.");
+      updateCheck ||= updateRegistration.update().finally(() => { updateCheck = undefined; });
+      await updateCheck;
+    }
+    const waiting = updateRegistration.waiting;
+    if (waiting) {
+      showWaitingUpdate(waiting);
+      if (manual) updateStatus("È disponibile un aggiornamento.");
+    } else if (manual) {
+      updateStatus(updateRegistration.installing ? "Download dell’aggiornamento in corso…" :
+        "La versione in uso è aggiornata.");
+    }
+  } catch (error) {
+    if (manual) updateStatus(error.message === "Sei offline. Riprova quando torna Internet." ? error.message :
+      "Verifica non riuscita. La versione in uso resta disponibile.", true);
+    else console.info("Controllo aggiornamenti non riuscito", error.message);
+  } finally {
+    if (manual) button.disabled = false;
+  }
+}
+
+async function applyAppUpdate() {
+  const text = byId("update-notice-text");
+  if (locked || !storageReady || updateRequested) {
+    text.textContent = "Completa l’operazione in corso, poi riprova.";
+    return;
+  }
+  const waiting = updateRegistration?.waiting;
+  if (!waiting) {
+    text.textContent = "L’aggiornamento non è più in attesa. Verifica di nuovo dalle impostazioni.";
+    return;
+  }
+  const now = byId("update-now");
+  const later = byId("update-later");
+  setLocked(true);
+  now.disabled = later.disabled = true;
+  text.textContent = "Verifica del salvataggio della giornata…";
+  const release = message => {
+    updateRequested = false;
+    text.textContent = message;
+    now.disabled = later.disabled = false;
+    setLocked(false);
+  };
+  try {
+    await pending;
+    const saved = await read("draft", "current");
+    if (unsaved || !saved || saved.id !== draft.id || saved.revision !== draft.revision) {
+      throw new Error("Salvataggio della giornata non verificato. Conserva un backup e riprova.");
+    }
+    rememberPosition();
+    savePosition();
+    const channel = new MessageChannel();
+    updateRequested = true;
+    text.textContent = "Dati salvati. Attivazione dell’aggiornamento…";
+    const timeout = setTimeout(() => {
+      text.textContent = "Dati salvati. Se l’app non riparte, chiudi questa finestra e riaprila.";
+      channel.port1.close();
+    }, 12000);
+    channel.port1.onmessage = event => {
+      if (event.data?.ok) return;
+      clearTimeout(timeout);
+      channel.port1.close();
+      release(event.data?.reason === "other-tabs"
+        ? "I dati sono salvati. Chiudi le altre schede di questa app, poi riprova."
+        : "L’aggiornamento non è partito. Riprova.");
+    };
+    try {
+      waiting.postMessage({ type: "ACTIVATE_APP_UPDATE" }, [channel.port2]);
+    } catch (error) {
+      clearTimeout(timeout);
+      channel.port1.close();
+      throw error;
+    }
+  } catch (error) {
+    release("Aggiornamento rinviato. " + error.message);
+  }
+}
+
+async function registerAppUpdates() {
+  if (!("serviceWorker" in navigator) || !["http:", "https:"].includes(location.protocol) || !window.isSecureContext) return;
+  byId("update-check").addEventListener("click", () => void checkAppUpdate(true));
+  byId("update-now").addEventListener("click", applyAppUpdate);
+  byId("update-later").addEventListener("click", () => {
+    dismissedUpdate = updateRegistration?.waiting;
+    byId("update-notice").hidden = true;
+    updateStatus("Aggiornamento rimandato. Puoi controllarlo di nuovo qui.");
+  });
+  navigator.serviceWorker.addEventListener("controllerchange", () => {
+    if (updateRequested) location.reload();
+  });
+  try {
+    updateRegistration = await navigator.serviceWorker.register("service-worker.js", { updateViaCache: "none" });
+    updateRegistration.addEventListener("updatefound", () => watchAppUpdate(updateRegistration.installing));
+    watchAppUpdate(updateRegistration.installing);
+    showWaitingUpdate(updateRegistration.waiting);
+    window.addEventListener("pageshow", () => void checkAppUpdate());
+    window.addEventListener("online", () => void checkAppUpdate());
+    document.addEventListener("visibilitychange", () => {
+      if (document.visibilityState === "visible") void checkAppUpdate();
+    });
+    void checkAppUpdate();
+  } catch (error) {
+    console.warn("Modalità offline non attivata", error);
+    updateStatus("Impossibile preparare l’uso offline. Riapri l’app quando sei online.", true);
+  }
+}
+
 async function initialize() {
   setLocked(true);
   if (location.pathname.split("/").includes("fogli-di-viaggio-anteprima")) {
@@ -1670,7 +1987,8 @@ async function initialize() {
     db = await openStorage();
     await checkReceiptStorage();
     draft = await read("draft", "current");
-    if (!draft) {
+    if (draft) draft = await detachDraftReceipts(draft);
+    else {
       draft = newDraft();
       await persist(draft);
     }
@@ -1693,7 +2011,28 @@ async function initialize() {
     form.addEventListener("submit", event => event.preventDefault());
     byId("source").addEventListener("change", importSource);
     byId("receipts").addEventListener("change", importReceipts);
-    byId("camera").addEventListener("change", importReceipts);
+    byId("camera").addEventListener("click", openReceiptCamera);
+    byId("camera-shot").addEventListener("click", () => void saveCameraReceipt(captureCameraFrame));
+    byId("camera-native").addEventListener("click", () => byId("camera-file").click());
+    byId("camera-file").addEventListener("change", event => {
+      const input = event.currentTarget;
+      const file = input.files[0];
+      void saveCameraReceipt(() => captureNativeFile(file)).finally(() => { input.value = ""; });
+    });
+    byId("camera-file").addEventListener("cancel", () => cameraStatus("Nessuno scatto ricevuto. Puoi riprovare."));
+    byId("camera-close").addEventListener("click", () => byId("camera-dialog").close());
+    byId("camera-dialog").addEventListener("cancel", event => {
+      if (cameraSession?.saving) event.preventDefault();
+    });
+    byId("camera-dialog").addEventListener("close", () => {
+      cameraSession = undefined;
+      stopReceiptCamera();
+      setLocked(false);
+    });
+    window.addEventListener("pagehide", () => {
+      stopReceiptCamera();
+      if (cameraSession && !cameraSession.saving) byId("camera-dialog").close();
+    });
     byId("start-tour").addEventListener("click", startTour);
     byId("change-vehicle").addEventListener("click", changeVehicle);
     byId("next-day").addEventListener("click", () => closeOrPreview("next"));
@@ -1705,6 +2044,7 @@ async function initialize() {
     document.addEventListener("visibilitychange", () => {
       if (document.visibilityState === "visible") void prepareRolloverReport();
     });
+    storageReady = true;
     setLocked(false);
     followPosition();
     void prepareRolloverReport();
@@ -1734,10 +2074,6 @@ const installed = window.matchMedia("(display-mode: standalone)").matches || nav
 byId("install-app").hidden = Boolean(installed);
 byId("install-app").addEventListener("click", installApp);
 
-if ("serviceWorker" in navigator && ["http:", "https:"].includes(location.protocol) && window.isSecureContext) {
-  navigator.serviceWorker.register("service-worker.js", { updateViaCache: "none" }).catch(error => {
-    console.warn("Modalità offline non attivata", error);
-  });
-}
-
+byId("app-version").textContent = appVersion;
+void registerAppUpdates();
 initialize();

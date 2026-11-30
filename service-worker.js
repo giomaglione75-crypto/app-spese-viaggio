@@ -2,7 +2,8 @@
 
 const home = new URL("./", self.location);
 const prefix = "fogli-viaggio-pdf:" + home.pathname + ":";
-const cacheName = prefix + "v11-rc1";
+const version = "v11-rc2";
+const cacheName = prefix + version;
 const indexPath = new URL("index.html", home).pathname;
 const assets = new Set([
   "./", "style.css", "app.js", "pdf-servizio.js", "pdf-fields.js", "pdf-lib.min.js",
@@ -14,9 +15,22 @@ self.addEventListener("install", event => {
   event.waitUntil((async () => {
     const cache = await caches.open(cacheName);
     // The hosting service redirects index.html. Cache the canonical page directly.
-    await cache.addAll([...assets].map(url => new Request(url, {
-      cache: "reload", redirect: "error"
-    })));
+    try {
+      await cache.addAll([...assets].map(url => new Request(url, {
+        cache: "reload", redirect: "error"
+      })));
+      const [shell, script] = await Promise.all([
+        cache.match(home.href).then(response => response.text()),
+        cache.match(new URL("app.js", home).href).then(response => response.text())
+      ]);
+      if (!shell.includes('name="application-version" content="' + version + '"') ||
+          !script.includes('const appVersion = "' + version + '";')) {
+        throw new Error("I file della nuova versione non sono ancora allineati.");
+      }
+    } catch (error) {
+      await caches.delete(cacheName);
+      throw error;
+    }
   })());
 });
 
@@ -26,6 +40,29 @@ self.addEventListener("activate", event => {
       if (name.startsWith(prefix) && name !== cacheName) await caches.delete(name);
     }
     await self.clients.claim();
+  })());
+});
+
+self.addEventListener("message", event => {
+  if (event.data?.type !== "ACTIVATE_APP_UPDATE" || !event.ports[0] || !event.source?.id) return;
+  const reply = event.ports[0];
+  event.waitUntil((async () => {
+    try {
+      const windows = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+      const appWindows = windows.filter(client => new URL(client.url).pathname.startsWith(home.pathname));
+      if (!appWindows.some(client => client.id === event.source.id)) {
+        reply.postMessage({ ok: false });
+        return;
+      }
+      if (appWindows.some(client => client.id !== event.source.id)) {
+        reply.postMessage({ ok: false, reason: "other-tabs" });
+        return;
+      }
+      await self.skipWaiting();
+      reply.postMessage({ ok: true });
+    } catch {
+      reply.postMessage({ ok: false });
+    }
   })());
 });
 

@@ -5,7 +5,7 @@
 1. Carica il PDF della ditta se lo hai. I dati riconosciuti vengono proposti. Se l’impaginazione è diversa o è una scansione, l’originale viene conservato e i dati operativi vanno inseriti a mano.
 2. Compila i dati disponibili e scegli **Inizia tour**, anche se lavori un solo giorno.
 3. Segna Da, A, KM partenza e KM arrivo. Per una sosta usa lo stesso valore per entrambi. Dentro un tour usa **Cambia mezzo** quando cambi autobus.
-4. Aggiungi spese e ricevute. Spunta **Rimborsabile** solo quando serve. L’acconto e la sua descrizione si trovano in una scheda separata.
+4. Aggiungi spese e ricevute. **Scatta foto** apre la fotocamera e salva lo scatto nella data corrente prima di mostrare l’anteprima. Se l’accesso diretto manca, puoi aprire la fotocamera del telefono dalla finestra di acquisizione. Spunta **Rimborsabile** solo quando serve. L’acconto e la sua descrizione si trovano in una scheda separata.
 5. **Genera PDF giornaliero** salva e scarica un promemoria anche a giornata in corso. **Giorno successivo** archivia la giornata e prepara la nuova. **Fine tour** salva il PDF aziendale e quello dei rimborsi personali. Puoi scaricarli o condividerli dall’archivio.
 6. Nelle impostazioni puoi generare i PDF dell’intero tour in corso e scegliere se nascondere le voci a zero nel giornaliero. Se riapri l’app dopo la mezzanotte, per una giornata precedente ancora attiva viene predisposto il PDF provvisorio nell’archivio.
 
@@ -14,7 +14,9 @@
 - Android con Chrome. Apri l’app, poi **Archivio e backup → Impostazioni e altri PDF → Installa app**. In alternativa, apri il menu di Chrome e scegli **Installa e crea scorciatoia → Installa** quando disponibile. [Guida di Chrome](https://support.google.com/chrome/answer/9658361?hl=it&co=GENIE.Platform%3DAndroid)
 - iPhone con Safari. Apri **Condividi → Aggiungi alla schermata Home**. Se Safari mostra l’opzione **Apri come app web**, attivala. Alla prima apertura dall’icona carica l’app una volta con connessione disponibile. [Guida di Safari](https://support.apple.com/it-it/guide/iphone/iphea86e5236/ios)
 - Desktop. Chrome ed Edge possono mostrare il comando di installazione nel browser. Su Mac puoi usare il browser senza installarla.
-- Per aggiornare sullo stesso indirizzo, esporta prima un backup. Apri l’app con Internet, attendi il caricamento e chiudi tutte le sue finestre o schede. Poi riaprila. Il nuovo service worker aspetta la chiusura delle vecchie finestre. Mantieni i dati del sito e la PWA installata.
+- Per il primo passaggio da v11-rc1 a v11-rc2, apri l’app con Internet. Una volta scaricata la nuova versione, chiudi tutte le finestre e le schede di Fogli di viaggio, compresa l’app aperta dal multitasking. Riapri dall’icona esistente.
+- Dalla v11-rc2, la PWA cerca aggiornamenti quando la apri, al ricaricamento e al ritorno in primo piano. Puoi anche andare in **Archivio e backup → Impostazioni e altri PDF → Verifica aggiornamenti**. La stessa sezione mostra la versione in uso.
+- Quando compare un aggiornamento, puoi scegliere **Aggiorna adesso** o **Aggiorna più tardi**. L’app verifica il salvataggio della giornata prima di aggiornarsi. Se hai altre schede aperte sulla stessa app, chiudile prima di riprovare.
 
 ## Backup, ripristino e migrazione
 
