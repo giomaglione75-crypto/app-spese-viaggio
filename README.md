@@ -1,0 +1,14 @@
+# Fogli di viaggio · v11-rc1
+
+Versione ufficiale per il collaudo dell’app per servizi giornalieri e tour. Richiede un hosting statico HTTPS o un server locale sul dispositivo. Il primo caricamento prepara la copia offline. PDF, fotografie e tour vengono elaborati e salvati sul dispositivo.
+
+- `index.html`, `style.css` e `app.js` gestiscono interfaccia, dati, archivio e backup.
+- `gestione-tour.js` calcola i chilometri e riordina le giornate.
+- `pdf-servizio.js` e `pdf-fields.js` interpretano il modello aziendale testuale supportato.
+- `pdf-resoconto.js`, `pdf-tour.js` e `pdf-impaginazione.js` generano i PDF sul dispositivo.
+- `logo-modello.png` contiene la sola parte grafica del modello senza PDF di servizio, recapiti o registrazioni. Quando la lettura del PDF di servizio lo consente, l’app può riprendere l’intestazione originale.
+- `manifest.webmanifest`, `service-worker.js` e le immagini delle icone abilitano l’installazione e l’uso offline.
+
+L’unica libreria inclusa è pdf-lib 1.17.1, distribuita con licenza MIT in `LICENSE-pdf-lib.md`. L’app usa anche le funzioni del browser per archiviazione IndexedDB, PDF, foto, condivisione e installazione.
+
+L’indirizzo ufficiale è [Fogli di viaggio su GitHub Pages](https://giomaglione75-crypto.github.io/app-spese-viaggio/). La [v10](https://giomaglione75-crypto.github.io/fogli-di-viaggio-app/) rimane disponibile per il trasferimento tramite backup. Le istruzioni operative e di migrazione sono in `GUIDA.md`.
