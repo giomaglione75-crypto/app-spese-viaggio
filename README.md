@@ -1,6 +1,6 @@
-# Fogli di viaggio · v11-rc2
+# Fogli di viaggio · v11.0
 
-Versione candidata per il collaudo dell’app per servizi giornalieri e tour. Richiede un hosting statico HTTPS o un server locale sul dispositivo. Il primo caricamento prepara la copia offline. PDF, fotografie e tour vengono elaborati e salvati sul dispositivo.
+Versione stabile dell’app per servizi giornalieri e tour. Richiede un hosting statico HTTPS o un server locale sul dispositivo. Il primo caricamento prepara la copia offline. PDF, fotografie e tour vengono elaborati e salvati sul dispositivo.
 
 - `index.html`, `style.css` e `app.js` gestiscono interfaccia, dati, archivio e backup.
 - `gestione-tour.js` calcola i chilometri e riordina le giornate.
