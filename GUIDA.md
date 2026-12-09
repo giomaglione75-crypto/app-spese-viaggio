@@ -29,7 +29,7 @@
 
 ## Archivio e ricerca
 
-In Archivio vedi subito gli **ultimi 10 tour e giornate**, raggruppati **per mese** (per esempio «Novembre 2026»): tocca il nome del mese per aprirlo o chiuderlo; il mese più recente è già aperto. I tour più vecchi non vengono cancellati: apri **ARCHIVIO SPESE** per vedere tutto l’archivio, sempre diviso per mese, oppure scrivi nella casella grande una data (per esempio 03/11/2026), un cliente, una città, un numero di servizio, un autista o una targa. L’app cerca in tutto l’archivio e mostra subito i risultati.
+In Archivio, sotto l’ultimo PDF, apri **ARCHIVIO SPESE**: lì dentro ci sono **tutti** i tour e le giornate, raggruppati **per anno e mese** (per esempio **2026**, dentro **Novembre 2026**), senza doppioni fuori e senza limite: c’è tutto quello che hai sul telefono. Tocca l’anno o il mese per aprirlo o chiuderlo; l’anno più recente e il suo mese più recente sono già aperti, gli anni vecchi restano chiusi finché non li tocchi. Per ritrovare una giornata vecchia scrivi nella casella grande una data (per esempio 03/11/2026), un cliente, una città, un numero di servizio, un autista o una targa. L’app cerca in tutto l’archivio e mostra subito i risultati. Niente viene cancellato da solo.
 
 ## Google Drive
 

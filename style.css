@@ -59,8 +59,6 @@ button:disabled { opacity: .6; cursor: wait; }
 .receipts figure { width: 104px; margin: 8px 0 0; }
 .receipts img { width: 100%; height: 88px; object-fit: cover; border-radius: 8px; }
 .receipts button { width: 100%; }
-#archive { margin: 12px 0 0; padding: 0; list-style: none; }
-#archive li { display: flex; gap: 8px; align-items: center; justify-content: space-between; margin: 6px 0; overflow-wrap: anywhere; }
 :focus-visible { outline: 2px solid #93c5fd; outline-offset: 2px; }
 
 .draft-bar { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 14px; }
@@ -73,7 +71,6 @@ button:disabled { opacity: .6; cursor: wait; }
 #details-content dt { color: #b5c3d6; font-size: .875rem; }
 #details-content dd { margin: 0 0 7px; overflow-wrap: anywhere; white-space: pre-wrap; }
 @media (max-width: 430px) {
-  #archive li { align-items: flex-start; flex-direction: column; margin-bottom: 12px; }
   .archive-actions { justify-content: flex-start; }
 }
 
@@ -116,7 +113,6 @@ summary { cursor: pointer; min-height: 34px; align-content: center; font-weight:
 #preview { background: #25456a; border-color: #4d729d; }
 .receipts img { object-fit: contain; background: #0b0f19; }
 .latest:not(:empty) { margin: 5px 0 8px; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-#archive .archive-group { border-top: 1px solid var(--border); padding-top: 8px; display: block; }
 .archive-group ul { padding: 0 0 4px 12px; list-style: none; }
 .settings { margin-top: 8px; }
 .settings .button-row { margin-top: 9px; }
@@ -143,8 +139,18 @@ summary { cursor: pointer; min-height: 34px; align-content: center; font-weight:
 .install-steps li { margin-bottom: 12px; }
 .archive-actions button { min-height: 50px; font-size: .95rem; padding: 10px 13px; }
 /* Raggruppamento archivio per mese: titolo grande e facile da toccare. */
-#archive .archive-month, #archive-search-results .archive-month {
+#archive-search-results .archive-year {
   display: block; margin: 10px 0; border-top: 1px solid var(--border); padding-top: 4px;
+}
+.archive-year > details > summary {
+  min-height: 54px; display: flex; align-items: center; gap: 8px;
+  font-size: 1.15rem; font-weight: 800; cursor: pointer; padding: 8px 4px;
+  overflow-wrap: anywhere;
+}
+.archive-year > details > summary::marker { font-size: 1.2rem; }
+.archive-year-months { margin: 0; padding: 0 0 4px 14px; list-style: none; }
+#archive-search-results .archive-month {
+  display: block; margin: 6px 0; border-top: 1px solid var(--border); padding-top: 2px;
 }
 .archive-month > details > summary {
   min-height: 54px; display: flex; align-items: center; gap: 8px;
@@ -156,6 +162,7 @@ summary { cursor: pointer; min-height: 34px; align-content: center; font-weight:
 .archive-group > details > summary {
   min-height: 48px; display: flex; align-items: center; cursor: pointer; padding: 6px 4px;
 }
+#archivio-spese > summary { min-height: 54px; display: flex; align-items: center; font-size: 1.08rem; font-weight: 800; cursor: pointer; padding: 8px 4px; }
 .archive-search-label { font-size: 1rem; margin: 12px 0; }
 .archive-search-label input { min-height: 56px; font-size: 1.05rem; }
 #archive-search-results { margin: 12px 0 0; padding: 0; list-style: none; }

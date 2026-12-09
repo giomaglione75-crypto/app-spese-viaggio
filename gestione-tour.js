@@ -172,7 +172,6 @@ window.GestioneTour = (() => {
     return [...groups.values()].sort((a, b) => b.savedAt - a.savedAt);
   }
 
-  const recentArchiveGroups = (records, limit = 10) => archiveGroups(records).slice(0, limit);
 
   const monthNames = ["Gennaio", "Febbraio", "Marzo", "Aprile", "Maggio", "Giugno",
     "Luglio", "Agosto", "Settembre", "Ottobre", "Novembre", "Dicembre"];
@@ -228,6 +227,27 @@ window.GestioneTour = (() => {
     });
   }
 
+  // Raggruppa per anno sopra i mesi: anni dal più recente al più vecchio,
+  // dentro ogni anno i suoi mesi (già ordinati da groupArchiveByMonth).
+  // "Senza data" resta in fondo. Non modifica i dati.
+  function groupArchiveByYear(groups) {
+    const years = new Map();
+    for (const month of groupArchiveByMonth(groups)) {
+      const key = month.key ? month.key.slice(0, 4) : null;
+      if (!years.has(key)) {
+        years.set(key, { key, label: key || "Senza data", months: [], count: 0 });
+      }
+      const year = years.get(key);
+      year.months.push(month);
+      year.count += month.count;
+    }
+    return [...years.values()].sort((a, b) => {
+      if (!a.key) return 1;
+      if (!b.key) return -1;
+      return b.key.localeCompare(a.key);
+    });
+  }
+
   function searchArchiveGroups(records, query) {
     const terms = normalizeText(query).split(" ").filter(Boolean);
     if (!terms.length) return [];
@@ -238,6 +258,6 @@ window.GestioneTour = (() => {
   }
 
   return { daysOf, matchesDay, totalForDay, migrate, report, currentLeg, legsOf, kilometers, legKilometers,
-    sumKilometers, vehicleLabel, isCancelled, archiveGroups, recentArchiveGroups, searchArchiveGroups,
-    archiveGroupMonth, groupArchiveByMonth, recordSearchText, normalizeText };
+    sumKilometers, vehicleLabel, isCancelled, archiveGroups, searchArchiveGroups,
+    archiveGroupMonth, groupArchiveByMonth, groupArchiveByYear, recordSearchText, normalizeText };
 })();

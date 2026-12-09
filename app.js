@@ -1,6 +1,6 @@
 "use strict";
 
-const appVersion = "v11.2.1";
+const appVersion = "v11.2.3";
 const pdf = window.FoglioPDF;
 const serviceFields = window.CampiServizio;
 const tours = window.GestioneTour;
@@ -1611,26 +1611,46 @@ function archiveTourGroupNode(group, entries, openGroup) {
   return groupNode;
 }
 
-// Tour e giornate raggruppati per mese in sezioni espandibili: il mese più
-// recente è aperto, i più vecchi chiusi. In ricerca (openGroups) tutti i mesi
-// con risultati sono aperti, così i risultati si vedono subito.
+// Tour e giornate raggruppati per anno e mese in sezioni espandibili:
+// anno più recente e suo mese più recente aperti, gli altri chiusi.
+// In ricerca (openGroups) anni e mesi con risultati sono aperti, così i
+// risultati si vedono subito anche negli anni vecchi.
 function renderArchiveGroups(container, groups, entries, emptyText, openGroups = false) {
   container.replaceChildren();
   if (!groups.length) {
     container.append(element("li", emptyText, "hint"));
     return;
   }
-  tours.groupArchiveByMonth(groups).forEach((month, index) => {
-    const monthNode = element("li", "", "archive-month");
-    const details = element("details");
-    details.open = openGroups || index === 0;
-    details.append(element("summary", month.label + " · " + month.count +
-      (month.count === 1 ? " tour o giornata" : " tour o giornate")));
-    const list = element("ul", "", "archive-month-groups");
-    for (const group of month.groups) list.append(archiveTourGroupNode(group, entries, openGroups));
-    details.append(list);
-    monthNode.append(details);
-    container.append(monthNode);
+  const countLabel = count => count + (count === 1 ? " tour o giornata" : " tour o giornate");
+  tours.groupArchiveByYear(groups).forEach((year, yearIndex) => {
+    const yearNode = element("li", "", "archive-year");
+    const yearDetails = element("details");
+    yearDetails.open = openGroups || yearIndex === 0;
+    yearDetails.append(element("summary", year.label + " · " + countLabel(year.count)));
+    if (!year.key) {
+      // Senza data: niente doppio livello anno/mese con la stessa etichetta.
+      const list = element("ul", "", "archive-month-groups");
+      for (const month of year.months) {
+        for (const group of month.groups) list.append(archiveTourGroupNode(group, entries, openGroups));
+      }
+      yearDetails.append(list);
+    } else {
+      const monthList = element("ul", "", "archive-year-months");
+      year.months.forEach((month, monthIndex) => {
+        const monthNode = element("li", "", "archive-month");
+        const details = element("details");
+        details.open = openGroups || (yearIndex === 0 && monthIndex === 0);
+        details.append(element("summary", month.label + " · " + countLabel(month.count)));
+        const list = element("ul", "", "archive-month-groups");
+        for (const group of month.groups) list.append(archiveTourGroupNode(group, entries, openGroups));
+        details.append(list);
+        monthNode.append(details);
+        monthList.append(monthNode);
+      });
+      yearDetails.append(monthList);
+    }
+    yearNode.append(yearDetails);
+    container.append(yearNode);
   });
 }
 
@@ -1642,17 +1662,12 @@ async function renderArchive() {
   const summaryFor = record => entries.find(item => item.kind === "tour" && item.tourId === record.tourId)?.summary;
   if (pdfEntry) latest.append(element("span", "Ultimo PDF · " + documentLabel(pdfEntry)), ...pdfActions(pdfEntry, summaryFor(pdfEntry)));
   const groups = tours.archiveGroups(entries);
-  renderArchiveGroups(byId("archive"), groups.slice(0, 10), entries,
-    "Non c’è ancora niente in archivio. Le giornate chiuse compariranno qui.");
-  byId("archive-count").textContent = groups.length > 10
-    ? "Qui vedi gli ultimi 10. Gli altri " + (groups.length - 10) +
-      " sono salvati: cercali qui sotto in ARCHIVIO SPESE."
-    : groups.length ? "Qui vedi tutto: " + groups.length + (groups.length === 1 ? " tour o giornata." : " tour o giornate.")
-    : "";
+  byId("archivio-spese-title").textContent = "ARCHIVIO SPESE · " + groups.length +
+    (groups.length === 1 ? " tour o giornata" : " tour o giornate");
   const query = byId("archive-search").value;
   const searching = Boolean(query.trim());
   // Senza ricerca, ARCHIVIO SPESE mostra tutto l'archivio raggruppato per
-  // mese; con la ricerca mostra solo i risultati, già aperti.
+  // anno e mese; con la ricerca mostra solo i risultati, già aperti.
   const results = searching ? tours.searchArchiveGroups(entries, query) : groups;
   renderArchiveGroups(byId("archive-search-results"), results, entries,
     searching ? "Non ho trovato niente con queste parole. Prova con la data, il cliente o la città."

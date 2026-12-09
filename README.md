@@ -25,8 +25,9 @@ operative sono in `GUIDA.md`.
 - **Salvataggio prima di condividere**: Condividi e Scarica PDF salvano e
   verificano prima la giornata e il documento. Se il salvataggio fallisce,
   l'operazione si ferma e l'app dice cosa fare.
-- **Archivio semplice**: ultimi 10 tour e giornate raggruppati per mese
-  espandibile; tutto lo storico resta ricercabile in **ARCHIVIO SPESE**.
+- **Archivio semplice**: tutto lo storico sta in un unico blocco
+  **ARCHIVIO SPESE**, raggruppato per anno e mese espandibile e ricercabile,
+  senza liste duplicate fuori.
 - **Installazione guidata** per Android e iPhone, passo passo.
 - **Google Drive facoltativo**: toccando **Collega Google Drive** e
   scegliendo il proprio account, l'app crea da sola le cartelle
