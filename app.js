@@ -1,6 +1,6 @@
 "use strict";
 
-const appVersion = "v11.2";
+const appVersion = "v11.2.1";
 const pdf = window.FoglioPDF;
 const serviceFields = window.CampiServizio;
 const tours = window.GestioneTour;
@@ -970,6 +970,8 @@ function simpleDriveStatus(status) {
   if (!status.configured) return "Google Drive non è ancora attivo su questo telefono. L’app salva tutto qui e funziona lo stesso.";
   if (status.connected && !status.pending) return "Salvato su Google Drive ✓";
   if (status.connected) return "Sto salvando su Google Drive…";
+  if (status.reconnecting) return "Drive è collegato: sto ricollegando da solo…";
+  if (status.linked) return "Drive è collegato: tocca Ricollega Google Drive per continuare a salvare.";
   if (status.pending) return "Si salverà su Google Drive appena possibile. Intanto è tutto salvato sul telefono ✓";
   return "Tocca il pulsante qui sotto per salvare anche su Google Drive.";
 }
@@ -978,9 +980,10 @@ function renderDriveStatus(status = window.DriveSync?.status()) {
   if (!status) return;
   byId("drive-status").textContent = simpleDriveStatus(status);
   byId("drive-detail").textContent = [status.message, status.lastResult].filter(Boolean).join(" ");
-  byId("drive-connect").textContent = status.connected ? "Google Drive è collegato ✓" : "Collega Google Drive";
-  byId("drive-connect").disabled = status.connected;
-  byId("drive-disconnect").hidden = !status.connected && !status.pending;
+  byId("drive-connect").textContent = status.connected ? "Google Drive è collegato ✓"
+    : status.linked ? "Ricollega Google Drive" : "Collega Google Drive";
+  byId("drive-connect").disabled = status.connected || status.reconnecting;
+  byId("drive-disconnect").hidden = !status.connected && !status.linked && !status.pending;
 }
 
 function setupDrive() {

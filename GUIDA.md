@@ -45,6 +45,8 @@ Le cartelle dell’anno e del mese vengono create da sole quando servono: non de
 
 Senza internet l’app funziona come sempre: i documenti restano in attesa sul telefono e vengono salvati su Drive appena torna la connessione e l’accesso Google è attivo. Il messaggio in Archivio ti dice in parole semplici come stanno le cose, per esempio «Salvato su Google Drive ✓». Con **Salva su Google Drive ora** puoi forzare il salvataggio quando vuoi.
 
+Il collegamento a Google Drive resta ricordato anche chiudendo o ricaricando l’app: alla riapertura l’app si ricollega da sola. Se dopo molto tempo Google chiede una conferma, basta toccare **Ricollega Google Drive**: i documenti in attesa non si perdono e vengono salvati subito dopo.
+
 ### Per i colleghi: collegare Google Drive
 
 Non serve nessun codice e nessuna impostazione tecnica: tocca **Collega Google Drive**, scegli il tuo account Google e accetta il permesso. L’app crea le cartelle e salva i documenti da sola. I file vanno sul **tuo** Google Drive e occupano il tuo spazio. Se preferisci non collegarlo, l’app continua come sempre con tutto salvato sul telefono: in quel caso ricordati ogni tanto di scaricare una **copia completa** e mandartela, perché se il telefono si rompe o si perde, senza copia i dati si perdono.

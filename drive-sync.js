@@ -121,6 +121,13 @@ window.DriveSync = (() => {
   let processingPromise = null;
   let foldersPromise = null;
   let lastResult = "";
+  // Ricollegamento automatico dopo chiusura/ricaricamento dell'app:
+  // il token Google vive solo in memoria e si perde a ogni ricarica,
+  // ma il collegamento viene ricordato (flag "link" in localStorage,
+  // mai token o segreti) e al riavvio si prova a riottenerlo in silenzio.
+  let reconnecting = false;
+  let needsReconnect = false;
+  let silentTriedThisBoot = false;
 
   const storage = {
     get(key, fallback) {
@@ -131,6 +138,9 @@ window.DriveSync = (() => {
     },
     set(key, value) {
       try { localStorage.setItem(config.storagePrefix + key, JSON.stringify(value)); } catch { /* coda non salvata: l'app continua offline */ }
+    },
+    remove(key) {
+      try { localStorage.removeItem(config.storagePrefix + key); } catch { /* niente da rimuovere */ }
     }
   };
 
@@ -138,7 +148,29 @@ window.DriveSync = (() => {
   const queue = () => storage.get("queue", []);
   const saveQueue = items => storage.set("queue", items);
   const connected = () => Boolean(token && Date.now() < tokenExpiresAt);
-  const everConnected = () => storage.get("connected", false) === true;
+  // Collegamento ricordato: nuovo record "link" oppure il vecchio flag
+  // booleano "connected" delle versioni precedenti.
+  const linkRecord = () => {
+    const record = storage.get("link", null);
+    return record && typeof record === "object" ? record : null;
+  };
+  const everConnected = () => linkRecord()?.linked === true ||
+    storage.get("connected", false) === true;
+
+  function rememberLink() {
+    const previous = linkRecord();
+    storage.set("link", {
+      linked: true,
+      linkedAt: previous?.linkedAt || Date.now(),
+      lastConnectedAt: Date.now()
+    });
+    storage.set("connected", true);
+  }
+
+  function forgetLink() {
+    storage.remove("link");
+    storage.set("connected", false);
+  }
 
   function status() {
     const pending = queue().length;
@@ -149,13 +181,19 @@ window.DriveSync = (() => {
     } else if (connected()) {
       message = pending ? "Drive collegato. Documenti in attesa di sincronizzazione: " + pending + "."
         : "Drive collegato e sincronizzato.";
+    } else if (everConnected() && reconnecting) {
+      message = "Drive è collegato: sto ricollegando da solo…" +
+        (pending ? " Documenti in coda: " + pending + "." : "");
     } else if (everConnected()) {
-      message = "Drive era collegato, ma l’accesso è scaduto. Tocca Collega Drive per riattivarlo" +
-        (pending ? ": " + pending + " documenti sono in coda." : ".");
+      // Mai dire "Drive non collegato" a chi lo aveva collegato: il
+      // collegamento è ricordato, serve solo un tocco per riattivarlo.
+      message = "Drive è collegato: tocca Ricollega Google Drive per continuare a salvare" +
+        (pending ? ". Documenti in coda: " + pending + "." : ".");
     } else {
       message = "Drive non collegato." + (pending ? " Documenti in coda: " + pending + "." : "");
     }
-    return { message, pending, connected: connected(), configured: Boolean(clientId()), lastResult };
+    return { message, pending, connected: connected(), configured: Boolean(clientId()),
+      linked: everConnected(), needsReconnect, reconnecting, lastResult };
   }
 
   function notify() { config?.onStatus?.(status()); }
@@ -163,8 +201,14 @@ window.DriveSync = (() => {
   function init(options) {
     config = { storagePrefix: "fogli-viaggio-drive-", ...options };
     folders = storage.get("folders", {});
-    window.addEventListener("online", () => { void processQueue(); });
+    window.addEventListener("online", () => {
+      if (everConnected() && !connected()) void reconnectSilently(true);
+      else void processQueue();
+    });
     notify();
+    // Se Drive era collegato, prova a ricollegarsi da solo: ricaricare
+    // l'app (anche tirando giù col dito) non deve far sparire il collegamento.
+    if (everConnected() && !connected()) void reconnectSilently();
     return status();
   }
 
@@ -191,36 +235,78 @@ window.DriveSync = (() => {
     });
   }
 
+  // Chiede un nuovo token a Google. prompt "consent" solo la prima volta,
+  // "" con un tocco dell'utente, "none" per il tentativo silenzioso.
+  async function requestToken(prompt) {
+    await loadGis();
+    await new Promise((resolve, reject) => {
+      let settled = false;
+      const done = fn => value => { if (!settled) { settled = true; fn(value); } };
+      const ok = done(resolve);
+      const fail = done(reject);
+      // Se Google non risponde (popup bloccato in silenzio), non restare appesi.
+      const timer = setTimeout(() => fail(new Error("Accesso a Google senza risposta.")), 15_000);
+      const client = window.google.accounts.oauth2.initTokenClient({
+        client_id: clientId(),
+        scope: SCOPE,
+        callback: response => {
+          clearTimeout(timer);
+          if (response?.access_token) {
+            token = response.access_token;
+            tokenExpiresAt = Date.now() + Math.max(60, (response.expires_in || 3600) - 60) * 1000;
+            rememberLink();
+            needsReconnect = false;
+            ok();
+          } else {
+            fail(new Error("Accesso a Google non completato" +
+              (response?.error ? " (" + response.error + ")" : "") + ". Riprova e accetta il permesso Drive."));
+          }
+        },
+        error_callback: error => {
+          clearTimeout(timer);
+          fail(new Error("Accesso a Google interrotto" +
+            (error?.type ? " (" + error.type + ")" : "") + ". Riprova."));
+        }
+      });
+      client.requestAccessToken({ prompt });
+    });
+  }
+
   async function connect() {
     if (!clientId()) {
       const error = new Error("Google Drive non è attivo su questo telefono. Riprova più tardi o chiedi a Giovanni.");
       error.code = "missing-client-id";
       throw error;
     }
-    await loadGis();
-    await new Promise((resolve, reject) => {
-      const client = window.google.accounts.oauth2.initTokenClient({
-        client_id: clientId(),
-        scope: SCOPE,
-        callback: response => {
-          if (response?.access_token) {
-            token = response.access_token;
-            tokenExpiresAt = Date.now() + Math.max(60, (response.expires_in || 3600) - 60) * 1000;
-            storage.set("connected", true);
-            resolve();
-          } else {
-            reject(new Error("Accesso a Google non completato" +
-              (response?.error ? " (" + response.error + ")" : "") + ". Riprova e accetta il permesso Drive."));
-          }
-        },
-        error_callback: error => reject(new Error("Accesso a Google interrotto" +
-          (error?.type ? " (" + error.type + ")" : "") + ". Riprova."))
-      });
-      client.requestAccessToken({ prompt: everConnected() ? "" : "consent" });
-    });
+    await requestToken(everConnected() ? "" : "consent");
     await ensureFolders();
     notify();
     await processQueue(true);
+    return status();
+  }
+
+  // Tentativo silenzioso di ricollegamento: una sola volta per avvio e
+  // di nuovo al ritorno online (force). Se il browser lo blocca perché
+  // manca un gesto dell'utente, non è un errore da mostrare: lo stato
+  // dice che Drive è collegato e basta un tocco su "Ricollega".
+  async function reconnectSilently(force = false) {
+    if (!config || !clientId() || !everConnected() || connected() || reconnecting) return status();
+    if (!force && silentTriedThisBoot) return status();
+    if (typeof navigator !== "undefined" && navigator.onLine === false) return status();
+    silentTriedThisBoot = true;
+    reconnecting = true;
+    notify();
+    try {
+      await requestToken("none");
+      reconnecting = false;
+      notify();
+      await processQueue(true);
+    } catch {
+      reconnecting = false;
+      needsReconnect = true;
+      lastResult = "Drive è collegato: tocca Ricollega Google Drive per continuare a salvare.";
+      notify();
+    }
     return status();
   }
 
@@ -230,7 +316,9 @@ window.DriveSync = (() => {
     }
     token = null;
     tokenExpiresAt = 0;
-    storage.set("connected", false);
+    forgetLink();
+    needsReconnect = false;
+    silentTriedThisBoot = true;
     lastResult = "Drive scollegato. I documenti in coda restano sul dispositivo.";
     notify();
     return status();
@@ -244,7 +332,8 @@ window.DriveSync = (() => {
     if (response.status === 401) {
       token = null;
       tokenExpiresAt = 0;
-      throw new Error("Accesso a Google scaduto: tocca Collega Drive per riattivarlo.");
+      needsReconnect = everConnected();
+      throw new Error("Accesso a Google scaduto: tocca Ricollega Google Drive per continuare a salvare.");
     }
     if (!response.ok) {
       const detail = await response.text().catch(() => "");
@@ -374,7 +463,8 @@ window.DriveSync = (() => {
     if (response.status === 401) {
       token = null;
       tokenExpiresAt = 0;
-      throw new Error("Accesso a Google scaduto: tocca Collega Drive per riattivarlo.");
+      needsReconnect = everConnected();
+      throw new Error("Accesso a Google scaduto: tocca Ricollega Google Drive per continuare a salvare.");
     }
     if (!response.ok) throw new Error("Caricamento su Drive non riuscito (" + response.status + "). Riproverò automaticamente.");
     return response.json();
@@ -473,6 +563,7 @@ window.DriveSync = (() => {
     parseReferenceDate, normalizeReferenceDate, monthParts, folderPathForItem,
     enqueueItem, retryDelay,
     MAX_COMPLETE_COPIES, backupsToDelete,
-    uniqueFileName, init, enqueue, connect, disconnect, syncNow, processQueue, status,
+    uniqueFileName, init, enqueue, connect, reconnectSilently, disconnect, syncNow, processQueue, status,
+    linked: everConnected,
     queueLength: () => queue().length };
 })();

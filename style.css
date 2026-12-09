@@ -5,6 +5,8 @@
   color: #f1f5f9;
 }
 *, *::before, *::after { box-sizing: border-box; }
+/* Niente ricarica accidentale tirando giù col dito dentro l'app. */
+html, body { overscroll-behavior-y: none; }
 main { width: min(100%, 560px); margin: auto; padding: 24px 16px 48px; }
 header { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 16px; }
 .app-identity { display: flex; align-items: center; gap: 10px; min-width: 0; }
