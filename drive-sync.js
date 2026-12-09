@@ -130,7 +130,11 @@ window.DriveSync = (() => {
   let connectPromise = null;
   let needsReconnect = false;
   let reconnectError = "";
+  let connectError = "";
   let silentTriedThisBoot = false;
+  // Invito "Collega Drive" in alto per chi non lo ha mai collegato:
+  // "Non ora" (o uno scollegamento esplicito) lo rimanda di 14 giorni.
+  const CONNECT_INVITE_DELAY = 14 * 24 * 60 * 60_000;
 
   const storage = {
     get(key, fallback) {
@@ -184,6 +188,38 @@ window.DriveSync = (() => {
     };
   }
 
+  // Invito al primo collegamento: solo se Drive non è mai stato collegato
+  // (o è stato scollegato e il rinvio è scaduto). Mai insieme all'avviso
+  // "da ricollegare", che riguarda chi il collegamento lo ha già.
+  function connectInviteBannerState(status = {}, now = Date.now()) {
+    const dismissedUntil = Number(status.inviteDismissedUntil) || 0;
+    const visible = Boolean(status.configured !== false && !status.linked &&
+      !status.connected && !status.needsReconnect && dismissedUntil <= now);
+    if (!visible) {
+      return { visible: false, title: "", detail: "",
+        buttonText: "Collega Google Drive", disabled: false };
+    }
+    return {
+      visible: true,
+      title: "Salva i documenti su Google Drive",
+      detail: [status.connectError,
+        "Così non li perdi se il telefono si rompe. I file vanno nel tuo Drive."]
+        .filter(Boolean).join(" "),
+      buttonText: status.connecting ? "Sto collegando…" : "Collega Google Drive",
+      disabled: Boolean(status.connecting)
+    };
+  }
+
+  const inviteDismissedUntil = () =>
+    Number(storage.get("connectInviteDismissedUntil", 0)) || 0;
+
+  function dismissConnectInvite(now = Date.now()) {
+    storage.set("connectInviteDismissedUntil", now + CONNECT_INVITE_DELAY);
+    connectError = "";
+    notify();
+    return status();
+  }
+
   function rememberLink() {
     const previous = linkRecord();
     storage.set("link", {
@@ -192,6 +228,8 @@ window.DriveSync = (() => {
       lastConnectedAt: Date.now()
     });
     storage.set("connected", true);
+    storage.remove("connectInviteDismissedUntil");
+    connectError = "";
   }
 
   function forgetLink() {
@@ -223,7 +261,8 @@ window.DriveSync = (() => {
     return { message, pending, connected: connected(), configured: Boolean(clientId()),
       linked: everConnected(),
       needsReconnect: needsReconnect || (everConnected() && !connected() && tokenExpired),
-      reconnecting, connecting, reconnectError, lastResult };
+      reconnecting, connecting, reconnectError, connectError,
+      inviteDismissedUntil: inviteDismissedUntil(), lastResult };
   }
 
   function notify() { config?.onStatus?.(status()); }
@@ -315,6 +354,7 @@ window.DriveSync = (() => {
     connectPromise = (async () => {
       connecting = true;
       reconnectError = "";
+      connectError = "";
       notify();
       try {
         await requestToken(everConnected() ? "" : "consent");
@@ -327,6 +367,9 @@ window.DriveSync = (() => {
           needsReconnect = true;
           reconnectError =
             "Non sono riuscito a ricollegare Google Drive. Controlla la connessione e riprova.";
+        } else if (!connected()) {
+          connectError =
+            "Non sono riuscito a collegare Google Drive. Controlla la connessione e riprova.";
         }
         throw error;
       } finally {
@@ -370,8 +413,11 @@ window.DriveSync = (() => {
     token = null;
     tokenExpiresAt = 0;
     forgetLink();
+    // Chi scollega di proposito non deve rivedere subito l'invito in alto.
+    storage.set("connectInviteDismissedUntil", Date.now() + CONNECT_INVITE_DELAY);
     needsReconnect = false;
     reconnectError = "";
+    connectError = "";
     silentTriedThisBoot = true;
     lastResult = "Drive scollegato. I documenti in coda restano sul dispositivo.";
     notify();
@@ -617,7 +663,9 @@ window.DriveSync = (() => {
     parseReferenceDate, normalizeReferenceDate, monthParts, folderPathForItem,
     enqueueItem, retryDelay,
     MAX_COMPLETE_COPIES, backupsToDelete,
-    uniqueFileName, reconnectBannerState, init, enqueue, connect, reconnectSilently, disconnect, syncNow, processQueue, status,
+    uniqueFileName, reconnectBannerState, connectInviteBannerState,
+    CONNECT_INVITE_DELAY, dismissConnectInvite,
+    init, enqueue, connect, reconnectSilently, disconnect, syncNow, processQueue, status,
     linked: everConnected,
     queueLength: () => queue().length };
 })();

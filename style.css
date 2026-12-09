@@ -135,15 +135,23 @@ summary { cursor: pointer; min-height: 34px; align-content: center; font-weight:
 .rewrite-banner { background: #123524; border: 2px solid #34d399; color: #d1fae5; }
 .install-banner { border: 2px solid #3b82f6; }
 .install-banner p { margin-bottom: 12px; font-size: 1rem; }
-.drive-reconnect-banner {
+.drive-reconnect-banner, .drive-connect-banner {
   display: flex; flex-wrap: wrap; align-items: center; gap: 12px;
+}
+.drive-reconnect-banner {
   background: #2b2110; border: 2px solid #f59e0b; color: #fff7e6;
 }
-.drive-reconnect-banner[hidden] { display: none; }
-.drive-reconnect-text { flex: 1 1 240px; min-width: 0; }
+.drive-connect-banner {
+  background: #0d2438; border: 2px solid #38bdf8; color: #f0f9ff;
+}
+.drive-reconnect-banner[hidden], .drive-connect-banner[hidden] { display: none; }
+.drive-reconnect-text, .drive-connect-text { flex: 1 1 240px; min-width: 0; }
 .drive-reconnect-banner h2 { color: #fcd34d; font-size: 1.08rem; margin-bottom: 4px; }
-.drive-reconnect-banner p { font-size: 1rem; }
+.drive-connect-banner h2 { color: #7dd3fc; font-size: 1.08rem; margin-bottom: 4px; }
+.drive-reconnect-banner p, .drive-connect-banner p { font-size: 1rem; }
 .drive-reconnect-banner button { flex: 0 1 auto; min-width: 132px; }
+.drive-connect-actions { flex: 1 1 280px; }
+.drive-connect-actions button { flex: 1 1 150px; }
 .install-steps { font-size: 1.08rem; line-height: 1.55; padding-left: 1.4em; margin: 0 0 14px; }
 .install-steps li { margin-bottom: 12px; }
 .archive-actions button { min-height: 50px; font-size: .95rem; padding: 10px 13px; }

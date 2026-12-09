@@ -49,7 +49,7 @@ Il collegamento a Google Drive resta ricordato anche chiudendo o ricaricando l�
 
 ### Per i colleghi: collegare Google Drive
 
-Non serve nessun codice e nessuna impostazione tecnica: tocca **Collega Google Drive**, scegli il tuo account Google e accetta il permesso. L’app crea le cartelle e salva i documenti da sola. I file vanno sul **tuo** Google Drive e occupano il tuo spazio. Se preferisci non collegarlo, l’app continua come sempre con tutto salvato sul telefono: in quel caso ricordati ogni tanto di scaricare una **copia completa** e mandartela, perché se il telefono si rompe o si perde, senza copia i dati si perdono.
+In alto nell’app trovi l’invito **Salva i documenti su Google Drive**: tocca **Collega Google Drive**, scegli il tuo account Google e accetta il permesso. Non serve nessun codice e nessuna impostazione tecnica. Se tocchi **Non ora**, l’invito sparisce per due settimane e l’app continua a salvare tutto sul telefono; puoi comunque collegare Drive quando vuoi dalla sezione **Google Drive** in fondo all’archivio, dove restano anche **Salva su Google Drive ora** e **Scollega Google Drive**. L’app crea le cartelle e salva i documenti da sola. I file vanno sul **tuo** Google Drive e occupano il tuo spazio. Se preferisci non collegarlo, l’app continua come sempre con tutto salvato sul telefono: in quel caso ricordati ogni tanto di scaricare una **copia completa** e mandartela, perché se il telefono si rompe o si perde, senza copia i dati si perdono.
 
 ### Solo per Giovanni
 

@@ -1,6 +1,6 @@
 "use strict";
 
-const appVersion = "v11.2.4";
+const appVersion = "v11.2.5";
 const pdf = window.FoglioPDF;
 const serviceFields = window.CampiServizio;
 const tours = window.GestioneTour;
@@ -986,7 +986,7 @@ function renderDriveStatus(status = window.DriveSync?.status()) {
   byId("drive-status").textContent = simpleDriveStatus(status);
   byId("drive-detail").textContent = [status.message, status.lastResult].filter(Boolean).join(" ");
   byId("drive-connect").textContent = status.connected ? "Google Drive è collegato ✓"
-    : status.connecting ? "Sto ricollegando…"
+    : status.connecting ? (status.linked ? "Sto ricollegando…" : "Sto collegando…")
     : status.linked ? "Ricollega Google Drive" : "Collega Google Drive";
   byId("drive-connect").disabled = status.connected || status.reconnecting || status.connecting;
   byId("drive-disconnect").hidden = !status.connected && !status.linked && !status.pending;
@@ -999,6 +999,16 @@ function renderDriveStatus(status = window.DriveSync?.status()) {
     setTextIfChanged("drive-reconnect-detail", banner.detail);
     setTextIfChanged("drive-reconnect-now", banner.buttonText);
     byId("drive-reconnect-now").disabled = banner.disabled;
+  }
+  // Invito per chi non ha mai collegato: mai insieme all'avviso Ricollega.
+  const invite = window.DriveSync.connectInviteBannerState(status);
+  byId("drive-connect-banner").hidden = !invite.visible;
+  if (invite.visible) {
+    setTextIfChanged("drive-connect-title", invite.title);
+    setTextIfChanged("drive-connect-detail", invite.detail);
+    setTextIfChanged("drive-connect-now", invite.buttonText);
+    byId("drive-connect-now").disabled = invite.disabled;
+    byId("drive-connect-later").disabled = invite.disabled;
   }
 }
 
@@ -1021,6 +1031,7 @@ function setupDrive() {
     show("ok", value ? "Impostazione Drive salvata su questo dispositivo." : "Impostazione Drive rimossa.");
   });
   const connectDrive = async () => {
+    const wasLinked = window.DriveSync.status().linked;
     try {
       show("ok", "Apro l’accesso a Google…");
       await window.DriveSync.connect();
@@ -1029,12 +1040,19 @@ function setupDrive() {
     } catch (error) {
       show("error", error.code === "missing-client-id"
         ? "Google Drive non è attivo su questo telefono. Riprova più tardi o chiedi a Giovanni."
-        : "Non sono riuscito a ricollegare Google Drive. Controlla la connessione e riprova.");
+        : wasLinked
+          ? "Non sono riuscito a ricollegare Google Drive. Controlla la connessione e riprova."
+          : "Non sono riuscito a collegare Google Drive. Controlla la connessione e riprova.");
       renderDriveStatus();
     }
   };
   byId("drive-connect").addEventListener("click", connectDrive);
   byId("drive-reconnect-now").addEventListener("click", connectDrive);
+  byId("drive-connect-now").addEventListener("click", connectDrive);
+  byId("drive-connect-later").addEventListener("click", () => {
+    window.DriveSync.dismissConnectInvite();
+    show("ok", "Va bene: i documenti restano salvati sul telefono. Puoi collegare Drive quando vuoi, in fondo all’archivio.");
+  });
   byId("drive-sync-now").addEventListener("click", async () => {
     try {
       await queueAllDriveDocuments();

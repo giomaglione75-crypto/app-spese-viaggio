@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="application-version" content="v11.2.4">
+  <meta name="application-version" content="v11.2.5">
   <meta name="theme-color" content="#070d20">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="Fogli di viaggio">
@@ -54,6 +54,17 @@
         <p id="drive-reconnect-detail" role="status" aria-live="polite"></p>
       </div>
       <button type="button" id="drive-reconnect-now" class="primary big-button">Ricollega</button>
+    </section>
+    <section id="drive-connect-banner" class="drive-connect-banner" hidden
+      aria-labelledby="drive-connect-title">
+      <div class="drive-connect-text">
+        <h2 id="drive-connect-title">Salva i documenti su Google Drive</h2>
+        <p id="drive-connect-detail" role="status" aria-live="polite">Così non li perdi se il telefono si rompe. I file vanno nel tuo Drive.</p>
+      </div>
+      <div class="button-row drive-connect-actions">
+        <button type="button" id="drive-connect-now" class="primary big-button">Collega Google Drive</button>
+        <button type="button" id="drive-connect-later" class="big-button">Non ora</button>
+      </div>
     </section>
     <section id="install-banner" class="install-banner" hidden aria-label="Installa l’app">
       <h2 id="install-banner-title">Installa l’app sul telefono</h2>
@@ -183,7 +194,7 @@
           <button id="install-app" type="button">Installa app</button>
           <button id="update-check" type="button">Verifica aggiornamenti</button>
         </div>
-        <p class="hint">Versione in uso <span id="app-version">v11.2.4</span></p>
+        <p class="hint">Versione in uso <span id="app-version">v11.2.5</span></p>
         <p class="hint" id="update-status" role="status"></p>
         <details class="advanced-settings">
           <summary>Impostazioni per Giovanni</summary>
