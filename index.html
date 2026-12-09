@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="application-version" content="v11.2.3">
+  <meta name="application-version" content="v11.2.4">
   <meta name="theme-color" content="#070d20">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="Fogli di viaggio">
@@ -39,6 +39,22 @@
       <a href="#strumenti" class="tools-link">Archivio</a>
     </div>
     <p id="preview-label" class="hint" hidden>Versione di prova · Dati separati dall’app ufficiale</p>
+    <!-- Avvisi in alto in ordine di importanza: aggiornamento, Drive, installazione. -->
+    <section id="update-notice" hidden aria-label="Aggiornamento disponibile">
+      <p id="update-notice-text" role="status">È disponibile un aggiornamento.</p>
+      <div class="button-row">
+        <button id="update-now" type="button" class="primary big-button">Aggiorna adesso</button>
+        <button id="update-later" type="button" class="big-button">Aggiorna più tardi</button>
+      </div>
+    </section>
+    <section id="drive-reconnect-banner" class="drive-reconnect-banner" hidden
+      aria-labelledby="drive-reconnect-title">
+      <div class="drive-reconnect-text">
+        <h2 id="drive-reconnect-title">Google Drive da ricollegare</h2>
+        <p id="drive-reconnect-detail" role="status" aria-live="polite"></p>
+      </div>
+      <button type="button" id="drive-reconnect-now" class="primary big-button">Ricollega</button>
+    </section>
     <section id="install-banner" class="install-banner" hidden aria-label="Installa l’app">
       <h2 id="install-banner-title">Installa l’app sul telefono</h2>
       <p id="install-banner-text"></p>
@@ -50,13 +66,6 @@
     <p id="cancelled-banner" class="cancelled-banner" hidden>GIORNATA ANNULLATA · Non serve inserire chilometri o destinazioni e non verrà conteggiata.</p>
     <p id="rewrite-banner" class="rewrite-banner" hidden>Stai correggendo una giornata già salvata. Il PDF dell’azienda e i dati già compilati restano. Quando hai finito, tocca «Salva giornata corretta» in fondo.</p>
     <p id="status" role="status" aria-live="polite"></p>
-    <section id="update-notice" hidden aria-label="Aggiornamento disponibile">
-      <p id="update-notice-text" role="status">È disponibile un aggiornamento.</p>
-      <div class="button-row">
-        <button id="update-now" type="button" class="primary big-button">Aggiorna adesso</button>
-        <button id="update-later" type="button" class="big-button">Aggiorna più tardi</button>
-      </div>
-    </section>
 
     <form id="sheet">
       <details class="card" data-resume-section="documento">
@@ -174,7 +183,7 @@
           <button id="install-app" type="button">Installa app</button>
           <button id="update-check" type="button">Verifica aggiornamenti</button>
         </div>
-        <p class="hint">Versione in uso <span id="app-version">v11.2.3</span></p>
+        <p class="hint">Versione in uso <span id="app-version">v11.2.4</span></p>
         <p class="hint" id="update-status" role="status"></p>
         <details class="advanced-settings">
           <summary>Impostazioni per Giovanni</summary>

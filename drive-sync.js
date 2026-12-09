@@ -126,7 +126,10 @@ window.DriveSync = (() => {
   // ma il collegamento viene ricordato (flag "link" in localStorage,
   // mai token o segreti) e al riavvio si prova a riottenerlo in silenzio.
   let reconnecting = false;
+  let connecting = false;
+  let connectPromise = null;
   let needsReconnect = false;
+  let reconnectError = "";
   let silentTriedThisBoot = false;
 
   const storage = {
@@ -156,6 +159,30 @@ window.DriveSync = (() => {
   };
   const everConnected = () => linkRecord()?.linked === true ||
     storage.get("connected", false) === true;
+
+  // Stato unico dell'avviso in alto: compare solo se il collegamento è
+  // ricordato ma serve un tocco dell'utente (o quel tocco è in corso).
+  // Mai se Drive non è mai stato collegato, è stato scollegato o funziona.
+  function reconnectBannerState(status = {}) {
+    const visible = Boolean(status.configured !== false && status.linked &&
+      !status.connected && (status.needsReconnect || status.connecting));
+    if (!visible) {
+      return { visible: false, title: "", detail: "", buttonText: "Ricollega", disabled: false };
+    }
+    const pending = Math.max(0, Number(status.pending) || 0);
+    const queueText = pending === 1
+      ? "1 documento aspetta di essere salvato su Google Drive."
+      : pending > 1
+        ? pending + " documenti aspettano di essere salvati su Google Drive."
+        : "Tocca Ricollega per continuare a salvare i documenti su Google Drive.";
+    return {
+      visible: true,
+      title: "Google Drive da ricollegare",
+      detail: [status.reconnectError, queueText].filter(Boolean).join(" "),
+      buttonText: status.connecting || status.reconnecting ? "Sto ricollegando…" : "Ricollega",
+      disabled: Boolean(status.connecting || status.reconnecting)
+    };
+  }
 
   function rememberLink() {
     const previous = linkRecord();
@@ -192,8 +219,11 @@ window.DriveSync = (() => {
     } else {
       message = "Drive non collegato." + (pending ? " Documenti in coda: " + pending + "." : "");
     }
+    const tokenExpired = tokenExpiresAt > 0 && Date.now() >= tokenExpiresAt;
     return { message, pending, connected: connected(), configured: Boolean(clientId()),
-      linked: everConnected(), needsReconnect, reconnecting, lastResult };
+      linked: everConnected(),
+      needsReconnect: needsReconnect || (everConnected() && !connected() && tokenExpired),
+      reconnecting, connecting, reconnectError, lastResult };
   }
 
   function notify() { config?.onStatus?.(status()); }
@@ -256,6 +286,7 @@ window.DriveSync = (() => {
             tokenExpiresAt = Date.now() + Math.max(60, (response.expires_in || 3600) - 60) * 1000;
             rememberLink();
             needsReconnect = false;
+            reconnectError = "";
             ok();
           } else {
             fail(new Error("Accesso a Google non completato" +
@@ -278,11 +309,33 @@ window.DriveSync = (() => {
       error.code = "missing-client-id";
       throw error;
     }
-    await requestToken(everConnected() ? "" : "consent");
-    await ensureFolders();
-    notify();
-    await processQueue(true);
-    return status();
+    // Un solo tentativo alla volta: avviso in alto e sezione Drive in
+    // archivio condividono la stessa azione e lo stesso stato.
+    if (connectPromise) return connectPromise;
+    connectPromise = (async () => {
+      connecting = true;
+      reconnectError = "";
+      notify();
+      try {
+        await requestToken(everConnected() ? "" : "consent");
+        await ensureFolders();
+        notify();
+        await processQueue(true);
+        return status();
+      } catch (error) {
+        if (everConnected() && !connected()) {
+          needsReconnect = true;
+          reconnectError =
+            "Non sono riuscito a ricollegare Google Drive. Controlla la connessione e riprova.";
+        }
+        throw error;
+      } finally {
+        connecting = false;
+        notify();
+      }
+    })();
+    try { return await connectPromise; }
+    finally { connectPromise = null; }
   }
 
   // Tentativo silenzioso di ricollegamento: una sola volta per avvio e
@@ -318,6 +371,7 @@ window.DriveSync = (() => {
     tokenExpiresAt = 0;
     forgetLink();
     needsReconnect = false;
+    reconnectError = "";
     silentTriedThisBoot = true;
     lastResult = "Drive scollegato. I documenti in coda restano sul dispositivo.";
     notify();
@@ -563,7 +617,7 @@ window.DriveSync = (() => {
     parseReferenceDate, normalizeReferenceDate, monthParts, folderPathForItem,
     enqueueItem, retryDelay,
     MAX_COMPLETE_COPIES, backupsToDelete,
-    uniqueFileName, init, enqueue, connect, reconnectSilently, disconnect, syncNow, processQueue, status,
+    uniqueFileName, reconnectBannerState, init, enqueue, connect, reconnectSilently, disconnect, syncNow, processQueue, status,
     linked: everConnected,
     queueLength: () => queue().length };
 })();

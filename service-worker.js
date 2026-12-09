@@ -2,7 +2,7 @@
 
 const home = new URL("./", self.location);
 const prefix = "fogli-viaggio-pdf:" + home.pathname + ":";
-const version = "v11.2.3";
+const version = "v11.2.4";
 const cacheName = prefix + version;
 const indexPath = new URL("index.html", home).pathname;
 const assets = new Set([
